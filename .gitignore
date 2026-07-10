@@ -1,0 +1,14 @@
+# Dépendances
+node_modules/
+
+# Build
+dist/
+
+# Environnement (ne jamais committer de secrets)
+.env
+.env.local
+.env.*.local
+
+# Divers
+.DS_Store
+*.log
