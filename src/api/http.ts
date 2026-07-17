@@ -159,6 +159,10 @@ export function createHttpApi(baseUrl: string): VirtuaBetApi {
       return request<FriendRequest[]>('/friends/requests');
     },
 
+    getSentRequests(): Promise<PublicUser[]> {
+      return request<PublicUser[]>('/friends/requests/sent');
+    },
+
     sendFriendRequest(userId: string): Promise<void> {
       return request<void>('/friends/requests', { method: 'POST', body: { userId } });
     },
@@ -176,6 +180,18 @@ export function createHttpApi(baseUrl: string): VirtuaBetApi {
 
     getLeaderboard(): Promise<PublicUser[]> {
       return request<PublicUser[]>('/friends/leaderboard');
+    },
+
+    getDemoStatus(): Promise<{ total: number; pending: number }> {
+      return request<{ total: number; pending: number }>('/demo/status');
+    },
+
+    simulateDemo(): Promise<{ simulated: number }> {
+      return request<{ simulated: number }>('/demo/simulate', { method: 'POST' });
+    },
+
+    resetDemo(): Promise<{ reset: number }> {
+      return request<{ reset: number }>('/demo/reset', { method: 'POST' });
     },
   };
 }

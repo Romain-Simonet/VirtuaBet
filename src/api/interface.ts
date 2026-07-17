@@ -44,14 +44,20 @@ export interface VirtuaBetApi {
   // ── Amis & podium ───────────────────────────────────────────────────
   searchUsers(query: string): Promise<PublicUser[]>;
   getFriends(): Promise<PublicUser[]>;
+  /** Demandes d'ami reçues (en attente de votre réponse). */
   getFriendRequests(): Promise<FriendRequest[]>;
+  /** Demandes d'ami que VOUS avez envoyées et qui sont en attente. */
+  getSentRequests(): Promise<PublicUser[]>;
   sendFriendRequest(userId: string): Promise<void>;
   respondToFriendRequest(requestId: string, accept: boolean): Promise<void>;
   removeFriend(friendId: string): Promise<void>;
   /** Classement entre amis (vous + vos amis), trié par solde décroissant. */
   getLeaderboard(): Promise<PublicUser[]>;
 
-  // ── Outils de démo (mock uniquement) ────────────────────────────────
-  /** Règle aléatoirement un pari en attente. Absent en mode backend. */
-  simulateSettleBet?(betId: string): Promise<Bet>;
+  // ── Simulation de démonstration (matchs CDM 2026 pré-enregistrés) ────
+  getDemoStatus(): Promise<{ total: number; pending: number }>;
+  /** Révèle les résultats des matchs de démo et règle les paris. */
+  simulateDemo(): Promise<{ simulated: number }>;
+  /** Remet les matchs de démo « à venir » pour rejouer la démonstration. */
+  resetDemo(): Promise<{ reset: number }>;
 }

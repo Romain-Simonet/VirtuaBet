@@ -98,7 +98,11 @@ export function RegisterPage() {
             />
           </label>
 
-          {error && <p className="form-error">{error}</p>}
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
 
           <button type="submit" className="btn btn-primary btn-block" disabled={submitting}>
             {submitting ? 'Création du compte…' : 'Créer mon compte'}

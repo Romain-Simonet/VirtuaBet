@@ -1,31 +1,55 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, isMockMode } from '../api';
+import { api } from '../api';
 import { PageLoader } from '../components/Spinner';
-import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import type { Bet } from '../types';
+import type { Bet, LegStatus } from '../types';
 import { formatKickoff, formatOdds, formatVC } from '../utils/format';
 
 type Tab = 'pending' | 'settled';
 
-const STATUS_LABELS: Record<Bet['status'], string> = {
+const BET_STATUS_LABELS: Record<Bet['status'], string> = {
   pending: 'En attente',
   won: 'Gagné',
   lost: 'Perdu',
 };
 
+const LEG_ICON: Record<LegStatus, string> = {
+  pending: '•',
+  won: '✓',
+  lost: '✗',
+  void: '↩',
+};
+
+/** Résultats distincts des matchs d'un coupon (score + buteurs), une fois joués. */
+function matchResults(bet: Bet) {
+  const seen = new Set<string>();
+  const out = [];
+  for (const leg of bet.legs) {
+    if (leg.matchScore && !seen.has(leg.matchId)) {
+      seen.add(leg.matchId);
+      out.push({
+        matchId: leg.matchId,
+        label: leg.matchLabel,
+        score: leg.matchScore,
+        scorers: leg.matchScorers ?? [],
+      });
+    }
+  }
+  return out;
+}
+
 export function MyBetsPage() {
-  const { refreshUser } = useAuth();
   const { showToast } = useToast();
   const [bets, setBets] = useState<Bet[] | null>(null);
+  const [error, setError] = useState(false);
   const [tab, setTab] = useState<Tab>('pending');
-  const [settlingId, setSettlingId] = useState<string | null>(null);
 
   const loadBets = useCallback(async () => {
     try {
       setBets(await api.getMyBets());
+      setError(false);
     } catch {
-      setBets([]);
+      setError(true);
       showToast('Impossible de charger vos paris.', 'error');
     }
   }, [showToast]);
@@ -34,29 +58,21 @@ export function MyBetsPage() {
     loadBets();
   }, [loadBets]);
 
+  if (error && !bets) {
+    return (
+      <div className="empty-state">
+        <p>Impossible de charger vos paris.</p>
+        <button type="button" className="btn btn-primary" onClick={loadBets}>
+          Réessayer
+        </button>
+      </div>
+    );
+  }
   if (!bets) return <PageLoader />;
 
-  const pending = bets.filter((bet) => bet.status === 'pending');
-  const settled = bets.filter((bet) => bet.status !== 'pending');
+  const pending = bets.filter((b) => b.status === 'pending');
+  const settled = bets.filter((b) => b.status !== 'pending');
   const visible = tab === 'pending' ? pending : settled;
-
-  const simulateSettle = async (bet: Bet) => {
-    if (!api.simulateSettleBet) return;
-    setSettlingId(bet.id);
-    try {
-      const settledBet = await api.simulateSettleBet(bet.id);
-      if (settledBet.status === 'won') {
-        showToast(`🎉 Pari gagné ! +${formatVC(settledBet.potentialWin)}`, 'success');
-      } else {
-        showToast('Pari perdu… ça ira mieux au prochain match !', 'info');
-      }
-      await Promise.all([loadBets(), refreshUser()]);
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Erreur lors de la simulation.', 'error');
-    } finally {
-      setSettlingId(null);
-    }
-  };
 
   return (
     <>
@@ -83,36 +99,69 @@ export function MyBetsPage() {
         </button>
       </div>
 
-      {isMockMode && tab === 'pending' && pending.length > 0 && (
-        <p className="demo-hint">
-          🧪 Mode démo : utilisez « Simuler le résultat » pour voir votre solde évoluer en temps
-          réel. Avec votre backend, les paris seront réglés automatiquement après chaque match.
-        </p>
-      )}
-
       {visible.length === 0 ? (
         <p className="empty-state">
           {tab === 'pending'
-            ? 'Aucun pari en cours. Rendez-vous sur la page Matchs pour vous lancer !'
+            ? 'Aucun pari en cours. Direction la page Matchs pour composer un coupon !'
             : 'Aucun pari réglé pour le moment.'}
         </p>
       ) : (
         <div className="bet-list">
           {visible.map((bet) => (
-            <article key={bet.id} className={`bet-card bet-card-${bet.status}`}>
-              <div className="bet-card-main">
-                <div className="bet-card-match">{bet.matchLabel}</div>
-                <div className="bet-card-selection">
-                  {bet.selectionLabel}
-                  <span className="bet-summary-odds">cote {formatOdds(bet.odds)}</span>
-                </div>
-                <div className="bet-card-date">Placé le {formatKickoff(bet.placedAt)}</div>
+            <article key={bet.id} className={`coupon coupon-${bet.status}`}>
+              <div className="coupon-head">
+                <span className={`coupon-type coupon-type-${bet.type}`}>
+                  {bet.type === 'combo' ? `Combiné ${bet.legs.length}` : 'Simple'}
+                </span>
+                <span className="coupon-date">Placé le {formatKickoff(bet.placedAt)}</span>
+                <span className={`status-chip status-${bet.status}`}>
+                  {BET_STATUS_LABELS[bet.status]}
+                </span>
               </div>
-              <div className="bet-card-figures">
+
+              <ul className="coupon-legs">
+                {bet.legs.map((leg, i) => (
+                  <li key={i} className={`coupon-leg leg-${leg.status}`}>
+                    <span className="leg-icon" aria-hidden="true">
+                      {LEG_ICON[leg.status]}
+                    </span>
+                    <span className="leg-body">
+                      <span className="leg-match">{leg.matchLabel}</span>
+                      <span className="leg-sel">{leg.selectionLabel}</span>
+                    </span>
+                    <span className="leg-odds">{formatOdds(leg.odds)}</span>
+                  </li>
+                ))}
+              </ul>
+
+              {matchResults(bet).length > 0 && (
+                <div className="coupon-results">
+                  {matchResults(bet).map((r) => (
+                    <div key={r.matchId} className="coupon-result">
+                      <span className="coupon-result-score">
+                        {r.label} · <strong>{r.score.home} – {r.score.away}</strong>
+                      </span>
+                      {r.scorers.length > 0 && (
+                        <span className="coupon-result-scorers">
+                          ⚽ {r.scorers.map((s) => `${s.name} ${s.minute}'`).join(', ')}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="coupon-foot">
                 <div>
                   <span className="bet-card-figure-label">Mise</span>
                   <span>{formatVC(bet.stake)}</span>
                 </div>
+                {bet.type === 'combo' && (
+                  <div>
+                    <span className="bet-card-figure-label">Cote</span>
+                    <span>{formatOdds(bet.totalOdds)}</span>
+                  </div>
+                )}
                 <div>
                   <span className="bet-card-figure-label">
                     {bet.status === 'won' ? 'Gain' : 'Gain potentiel'}
@@ -121,19 +170,6 @@ export function MyBetsPage() {
                     {formatVC(bet.potentialWin)}
                   </span>
                 </div>
-                <span className={`status-chip status-${bet.status}`}>
-                  {STATUS_LABELS[bet.status]}
-                </span>
-                {isMockMode && bet.status === 'pending' && api.simulateSettleBet && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => simulateSettle(bet)}
-                    disabled={settlingId === bet.id}
-                  >
-                    {settlingId === bet.id ? 'Tirage…' : '🧪 Simuler le résultat'}
-                  </button>
-                )}
               </div>
             </article>
           ))}

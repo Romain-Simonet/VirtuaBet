@@ -14,6 +14,7 @@ export function FriendsPage() {
 
   const [friends, setFriends] = useState<PublicUser[] | null>(null);
   const [requests, setRequests] = useState<FriendRequest[]>([]);
+  const [sentIds, setSentIds] = useState<Set<string>>(new Set());
   const [leaderboard, setLeaderboard] = useState<PublicUser[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<PublicUser[] | null>(null);
@@ -22,13 +23,15 @@ export function FriendsPage() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [loadedFriends, loadedRequests, loadedLeaderboard] = await Promise.all([
+      const [loadedFriends, loadedRequests, loadedSent, loadedLeaderboard] = await Promise.all([
         api.getFriends(),
         api.getFriendRequests(),
+        api.getSentRequests(),
         api.getLeaderboard(),
       ]);
       setFriends(loadedFriends);
       setRequests(loadedRequests);
+      setSentIds(new Set(loadedSent.map((u) => u.id)));
       setLeaderboard(loadedLeaderboard);
     } catch {
       setFriends([]);
@@ -65,11 +68,7 @@ export function FriendsPage() {
     try {
       await api.sendFriendRequest(target.id);
       showToast(`Demande envoyée à ${target.pseudo}.`, 'success');
-      await loadAll();
-      // Rafraîchit l'état des boutons dans les résultats de recherche.
-      setSearchResults((current) =>
-        current ? current.map((result) => ({ ...result })) : current,
-      );
+      await loadAll(); // rafraîchit sentIds → le bouton passe à « Demande envoyée »
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Envoi impossible.', 'error');
     } finally {
@@ -203,6 +202,8 @@ export function FriendsPage() {
                 <span className="friend-pseudo">{result.pseudo}</span>
                 {friendIds.has(result.id) ? (
                   <span className="status-chip status-won">Déjà ami</span>
+                ) : sentIds.has(result.id) ? (
+                  <span className="status-chip status-pending">Demande envoyée</span>
                 ) : (
                   <button
                     type="button"
@@ -223,8 +224,8 @@ export function FriendsPage() {
         <h2>👥 Mes amis ({friends.length})</h2>
         {friends.length === 0 ? (
           <p className="section-hint">
-            Vous n'avez pas encore d'amis. Utilisez la recherche ci-dessus — en mode démo,
-            essayez « Léa », « Maxime » ou « Sofiane ».
+            Vous n'avez pas encore d'amis. Cherchez le pseudo d'un joueur ci-dessus et
+            envoyez-lui une demande.
           </p>
         ) : (
           <ul className="friend-list">

@@ -9,6 +9,11 @@ dist/
 .env.local
 .env.*.local
 
+# Base de données locale (SQLite)
+*.db
+*.db-wal
+*.db-shm
+
 # Divers
 .DS_Store
 *.log

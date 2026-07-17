@@ -1,17 +1,15 @@
 import type { VirtuaBetApi } from './interface';
-import { mockApi } from './mock';
 import { createHttpApi } from './http';
-
-const apiUrl = import.meta.env.VITE_API_URL?.trim();
-
-/** `true` tant qu'aucun backend n'est configuré (voir `.env.example`). */
-export const isMockMode = !apiUrl;
 
 /**
  * Point d'entrée unique vers les données : toute l'interface passe par `api`.
- * Définissez `VITE_API_URL` dans `.env` pour basculer du mode démo vers
- * votre backend, sans toucher au reste du code.
+ *
+ * Par défaut, l'API est servie sur la MÊME origine que le front (`/api`) : le
+ * serveur local (`server/`) sert à la fois le front buildé et l'API. On peut
+ * surcharger avec `VITE_API_URL` (ex. pour pointer un serveur distant sur le LAN).
  */
-export const api: VirtuaBetApi = apiUrl ? createHttpApi(apiUrl) : mockApi;
+const apiUrl = import.meta.env.VITE_API_URL?.trim() || '/api';
+
+export const api: VirtuaBetApi = createHttpApi(apiUrl);
 
 export type { VirtuaBetApi } from './interface';

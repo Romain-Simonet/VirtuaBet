@@ -1,80 +1,84 @@
 import { Link } from 'react-router-dom';
 import type { Match } from '../types';
-import { formatKickoff, formatOdds } from '../utils/format';
-import { MatchImage } from './MatchImage';
-
-export type ResultSelection = 'home' | 'draw' | 'away';
+import { formatKickoff, formatOdds, impliedPct } from '../utils/format';
+import { useBetSlip } from '../context/BetSlipContext';
+import { resultSelection } from '../utils/selections';
+import { Flag } from './Flag';
 
 interface MatchCardProps {
   match: Match;
-  /** Ouvre la modale de pari ; absent = carte en lecture seule. */
-  onBet?: (match: Match, selection: ResultSelection) => void;
 }
 
-export function MatchCard({ match, onBet }: MatchCardProps) {
+const RESULT_KEYS = ['home', 'draw', 'away'] as const;
+const RESULT_SHORT = { home: '1', draw: 'N', away: '2' } as const;
+
+export function MatchCard({ match }: MatchCardProps) {
+  const { toggle, isSelected } = useBetSlip();
   const isOpen = match.status === 'scheduled';
+  const pct = isOpen ? impliedPct(match.odds) : null;
 
   return (
-    <article className="match-card">
-      <Link to={`/match/${match.id}`} className="match-card-media" aria-label="Voir le détail du match">
-        <MatchImage match={match} />
-        <span className="match-card-competition">
-          {match.competition} · J{match.matchday}
+    <article className={`mcard${match.status === 'finished' ? ' mcard-finished' : ''}`}>
+      <div className="mcard-top">
+        <span className="mcard-comp">
+          {match.competition}
+          {match.stage ? ` · ${match.stage}` : match.matchday ? ` · J${match.matchday}` : ''}
         </span>
-        {match.status === 'finished' && match.score && (
-          <span className="match-card-score">
-            {match.score.home} — {match.score.away}
-          </span>
-        )}
-      </Link>
-
-      <div className="match-card-body">
-        <div className="match-card-teams">
-          <span>{match.homeTeam}</span>
-          <span className="match-card-sep">vs</span>
-          <span>{match.awayTeam}</span>
-        </div>
-        <div className="match-card-kickoff">
-          {match.status === 'finished' && <span className="match-card-finished">Terminé · </span>}
-          {formatKickoff(match.kickoff)}
-        </div>
-
-        {isOpen ? (
-          <div className="odds-row">
-            <button
-              type="button"
-              className="odds-btn"
-              onClick={() => onBet?.(match, 'home')}
-              title={`Victoire ${match.homeTeam}`}
-            >
-              <span className="odds-label">1</span>
-              <span className="odds-value">{formatOdds(match.odds.home)}</span>
-            </button>
-            <button
-              type="button"
-              className="odds-btn"
-              onClick={() => onBet?.(match, 'draw')}
-              title="Match nul"
-            >
-              <span className="odds-label">N</span>
-              <span className="odds-value">{formatOdds(match.odds.draw)}</span>
-            </button>
-            <button
-              type="button"
-              className="odds-btn"
-              onClick={() => onBet?.(match, 'away')}
-              title={`Victoire ${match.awayTeam}`}
-            >
-              <span className="odds-label">2</span>
-              <span className="odds-value">{formatOdds(match.odds.away)}</span>
-            </button>
-          </div>
-        ) : (
-          <Link to={`/match/${match.id}`} className="btn btn-ghost btn-sm match-card-detail-link">
-            Voir le détail et les buteurs
-          </Link>
-        )}
+        <Link to={`/match/${match.id}`} className="mcard-more">
+          + de paris
+        </Link>
       </div>
+
+      <div className="mcard-teams">
+        <div className="mcard-team">
+          <Flag crest={match.homeCrest} />
+          <span className="mcard-team-name">{match.homeTeam}</span>
+        </div>
+        <div className="mcard-center">
+          {match.status === 'finished' && match.score ? (
+            <span className="mcard-score">
+              {match.score.home}<span>–</span>{match.score.away}
+            </span>
+          ) : (
+            <span className="mcard-time">{formatKickoff(match.kickoff)}</span>
+          )}
+        </div>
+        <div className="mcard-team mcard-team-away">
+          <Flag crest={match.awayCrest} />
+          <span className="mcard-team-name">{match.awayTeam}</span>
+        </div>
+      </div>
+
+      {isOpen && pct ? (
+        <div className="mcard-odds">
+          {RESULT_KEYS.map((key) => {
+            const sel = resultSelection(match, key);
+            const selected = isSelected(sel);
+            return (
+              <button
+                key={key}
+                type="button"
+                className={`odds-btn odds-btn-1x2${selected ? ' selected' : ''}`}
+                onClick={() => toggle(sel)}
+                aria-pressed={selected}
+                title={sel.selectionLabel}
+              >
+                <span className="odds-label">{RESULT_SHORT[key]}</span>
+                <span className="odds-value">{formatOdds(sel.odds)}</span>
+                <span className="odds-prob">
+                  <span className="odds-prob-bar" style={{ width: `${pct[key]}%` }} />
+                  <span className="odds-prob-pct">{pct[key]}%</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="mcard-closed">
+          {match.status === 'finished' ? 'Terminé' : 'Paris fermés'} ·{' '}
+          <Link to={`/match/${match.id}`}>voir le détail</Link>
+        </div>
+      )}
     </article>
   );
 }

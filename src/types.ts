@@ -44,6 +44,17 @@ export interface MatchOdds {
   away: number;
 }
 
+/** Tous les marchés de cotes d'un match (résolus côté serveur). */
+export interface MatchMarkets {
+  result: MatchOdds;
+  doubleChance: { '1x': number; '12': number; x2: number };
+  overUnder: { line: number; over: number; under: number };
+  btts: { yes: number; no: number };
+}
+
+/** Clé de marché sur laquelle on peut parier. */
+export type MarketKey = 'result' | 'double_chance' | 'over_under' | 'btts' | 'scorer';
+
 /** Joueur sur lequel on peut parier « buteur du match ». */
 export interface Player {
   id: string;
@@ -52,7 +63,7 @@ export interface Player {
   scorerOdds: number;
 }
 
-/** Buteur réel d'un match terminé (fourni par votre API Ligue 1). */
+/** Buteur réel d'un match terminé. */
 export interface Scorer {
   playerId: string;
   name: string;
@@ -62,40 +73,66 @@ export interface Scorer {
 export interface Match {
   id: string;
   competition: string;
+  competitionCode: string;
   matchday: number;
+  /** Tour de compétition, ex. « Demi-finale » (compétitions à élimination directe). */
+  stage?: string;
   homeTeam: string;
   awayTeam: string;
+  /** Écusson / drapeau : URL d'image OU emoji. */
+  homeCrest?: string | null;
+  awayCrest?: string | null;
   /** Date/heure du coup d'envoi, au format ISO 8601. */
   kickoff: string;
-  /** Chemin de l'affiche du match, ex. « /images/matches/psg-om.jpg ». */
+  /** Affiche du match (souvent vide → visuel de repli). */
   image: string;
   status: MatchStatus;
+  /** Marché résultat (1X2), raccourci pratique de `markets.result`. */
   odds: MatchOdds;
+  markets?: MatchMarkets;
   players: Player[];
   score?: { home: number; away: number };
   scorers?: Scorer[];
 }
 
-export type BetType = 'result' | 'scorer';
+export type BetType = 'simple' | 'combo';
 export type BetStatus = 'pending' | 'won' | 'lost';
+/** Une jambe peut être « void » (remboursée) si son résultat est indéterminable. */
+export type LegStatus = 'pending' | 'won' | 'lost' | 'void';
 
-export interface Bet {
-  id: string;
-  userId: string;
+/** Une sélection d'un coupon (une jambe). */
+export interface BetLeg {
   matchId: string;
-  /** Libellé du match au moment du pari, ex. « PSG — OM ». */
   matchLabel: string;
-  type: BetType;
-  /** 'home' | 'draw' | 'away' pour un pari résultat, id du joueur pour un pari buteur. */
+  market: MarketKey;
   selection: string;
-  /** Libellé lisible de la sélection, ex. « Victoire PSG » ou « O. Dembélé buteur ». */
   selectionLabel: string;
   odds: number;
+  status: LegStatus;
+  /** Résultat du match une fois terminé (affiché dans l'historique). */
+  matchScore?: { home: number; away: number };
+  matchScorers?: { name: string; minute: number }[];
+}
+
+/** Un coupon : pari simple (1 jambe) ou combiné (N jambes). */
+export interface Bet {
+  id: string;
+  type: BetType;
+  legs: BetLeg[];
   stake: number;
+  /** Cote totale = produit des cotes des jambes. */
+  totalOdds: number;
   potentialWin: number;
   status: BetStatus;
   placedAt: string;
   settledAt?: string;
+}
+
+/** Une sélection envoyée au serveur (la cote fait foi côté serveur). */
+export interface SelectionInput {
+  matchId: string;
+  market: MarketKey;
+  selection: string;
 }
 
 export interface FriendRequest {
@@ -111,10 +148,8 @@ export interface RegisterInput {
 }
 
 export interface PlaceBetInput {
-  matchId: string;
-  type: BetType;
-  selection: string;
   stake: number;
+  selections: SelectionInput[];
 }
 
 export interface ProfileChanges {

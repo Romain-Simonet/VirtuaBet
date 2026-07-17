@@ -1,5 +1,4 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { isMockMode } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { Avatar } from './Avatar';
 import { BalanceBadge } from './BalanceBadge';
@@ -21,11 +20,6 @@ export function Navbar() {
           <span>
             Virtua<em>Bet</em>
           </span>
-          {isMockMode && (
-            <span className="demo-chip" title="Aucun backend configuré : les données sont stockées dans ce navigateur.">
-              DÉMO
-            </span>
-          )}
         </NavLink>
 
         <nav className="nav-links" aria-label="Navigation principale">
